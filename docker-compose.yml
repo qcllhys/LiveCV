@@ -1,0 +1,97 @@
+name: livecv
+
+x-livecv-env: &livecv-env
+  LIVECV_USER_DATA_DIR: /data
+  LIVECV_LOG_DIR: /data/logs
+  LIGHTRAG_KNOWLEDGE_BASES_DIR: /data/rag/knowledge_bases
+  LIGHTRAG_BASE_URL: http://livecv-rag:9721
+  KB_SERVICE_HOST: livecv-rag
+  KB_SERVICE_PORT: 9721
+  LIVEKIT_URL: ws://livekit:7880
+
+services:
+  livekit:
+    image: livekit/livekit-server:latest
+    container_name: livecv-livekit
+    restart: unless-stopped
+    ports:
+      - "7880:7880/tcp"
+      - "7881:7881/tcp"
+      - "50000-50100:50000-50100/udp"
+    environment:
+      LIVEKIT_KEYS: "${LIVEKIT_API_KEY:-devkey}: ${LIVEKIT_API_SECRET:-secret}"
+      NODE_IP: "${LIVEKIT_NODE_IP:-127.0.0.1}"
+      LIVEKIT_CONFIG: |
+        port: 7880
+        bind_addresses:
+          - 0.0.0.0
+        logging:
+          level: info
+        rtc:
+          tcp_port: 7881
+          port_range_start: 50000
+          port_range_end: 50100
+          use_external_ip: false
+    command: ["--dev", "--bind", "0.0.0.0"]
+
+  livecv-rag:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: livecv-backend:local
+    container_name: livecv-rag
+    restart: unless-stopped
+    env_file:
+      - .env.local
+    environment:
+      <<: *livecv-env
+      KB_SERVICE_HOST: 0.0.0.0
+      LIGHTRAG_BASE_URL: http://livecv-rag:9721
+    command: ["livecv-rag-service"]
+    volumes:
+      - livecv-data:/data
+    healthcheck:
+      test: ["CMD-SHELL", "python -c \"import json,os,urllib.request; headers={}; key=os.getenv('KB_SERVICE_API_KEY') or os.getenv('LIGHTRAG_API_KEY'); headers.update({'X-API-Key': key} if key else {}); req=urllib.request.Request('http://127.0.0.1:9721/v1/readyz', headers=headers); data=json.load(urllib.request.urlopen(req, timeout=3)); raise SystemExit(0 if data.get('status') == 'ok' else 1)\""]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 20s
+
+  livecv-api:
+    image: livecv-backend:local
+    container_name: livecv-api
+    restart: unless-stopped
+    depends_on:
+      livecv-rag:
+        condition: service_healthy
+    env_file:
+      - .env.local
+    environment:
+      <<: *livecv-env
+      LIVECV_API_HOST: 0.0.0.0
+      LIVECV_API_PORT: 9821
+    command: ["livecv-api"]
+    ports:
+      - "9821:9821"
+    volumes:
+      - livecv-data:/data
+
+  livecv-agent:
+    image: livecv-backend:local
+    container_name: livecv-agent
+    restart: unless-stopped
+    depends_on:
+      livekit:
+        condition: service_started
+      livecv-rag:
+        condition: service_healthy
+    env_file:
+      - .env.local
+    environment:
+      <<: *livecv-env
+    command: ["python", "-m", "livecv.main", "dev"]
+    volumes:
+      - livecv-data:/data
+
+volumes:
+  livecv-data:
