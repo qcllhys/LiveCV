@@ -1,39 +1,45 @@
+# Secrets and local configuration
 .env
 .env.*
 !.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+
+# Runtime data
+.data/
+.runtime/
+*.db
+*.db-shm
+*.db-wal
+*.sqlite
+*.sqlite3
+*.log
+
+# Python
+.venv/
+.venv-*/
+backend/.venv-win/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+build/
+dist/
+*.egg-info/
+
+# Node / Next.js
+node_modules/
+.next/
+out/
+*.tsbuildinfo
+npm-debug.log*
+
+# Editors and OS
+.idea/
+.vscode/
 .DS_Store
-__pycache__
-.idea
-KMS
-.venv
-.vscode
-*.egg-info
-.pytest_cache
-.ruff_cache
-
-# Claude Code
-.claude/settings.local.json
-.claude/worktrees/
-
-# OpenAI Codex
-.codex/config.local.toml
-
-# Gemini CLI
-.gemini/history/
-.gemini/tmp/
-.gemini/google_accounts.json
-.gemini/installation_id
-.gemini/oauth_creds.json
-
-# Cursor
-.cursor/chat/
-.cursor/rules/*.local.mdc
-
-# GitHub CLI
-.github/personal-instructions.md
-
-# 本地运行数据
-log/
-rag_storage/
-uploads/
-.LiveCV/
+Thumbs.db
